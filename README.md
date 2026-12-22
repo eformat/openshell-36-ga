@@ -1,4 +1,4 @@
-# OpenShell 3.6 GA on the TMM cluster (`api.ocp.cloud.rhai-tmm.dev`)
+# OpenShell 3.6 GA on the TMM cluster
 
 Standalone kustomize + Makefile automation deploying, in order:
 
