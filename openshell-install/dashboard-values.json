@@ -1,0 +1,57 @@
+{
+  "fullnameOverride": "openshell-dashboard",
+  "podSecurityContext": null,
+  "securityContext": {
+    "runAsUser": null,
+    "seccompProfile": {
+      "type": "RuntimeDefault"
+    }
+  },
+  "gateway": {
+    "url": "grpcs://openshell.openshell.svc.cluster.local:8080",
+    "caSecretName": "openshell-client-tls"
+  },
+  "oidc": {
+    "provider": "keycloak-oidc",
+    "issuer": "https://keycloak-keycloak.apps.ocp.cloud.rhai-tmm.dev/auth/realms/openshell",
+    "clientId": "openshell-dashboard-openshell",
+    "existingSecret": "openshell-dashboard-oidc",
+    "audience": "openshell-api-openshell",
+    "rolesClaim": "realm_access.roles",
+    "adminRole": "openshell-admin",
+    "userRole": "openshell-user",
+    "codeChallengeMethod": "S256",
+    "allowedGroups": [],
+    "allowedRoles": [
+      "openshell-admin",
+      "openshell-user"
+    ],
+    "caConfigMapName": "openshell-oidc-ca",
+    "scope": "openid email profile"
+  },
+  "openshiftRoute": {
+    "enabled": true,
+    "host": "dashboard-openshell.apps.ocp.cloud.rhai-tmm.dev",
+    "termination": "edge"
+  },
+  "networkPolicy": {
+    "ingressNamespace": "openshift-ingress"
+  },
+  "dashboard": {
+    "image": {
+      "registry": "registry.redhat.io",
+      "repository": "rhoai/odh-openshell-dashboard-rhel9",
+      "tag": "v3.6.0-1796482998"
+    }
+  },
+  "authProxy": {
+    "image": {
+      "registry": "registry.access.redhat.com",
+      "repository": "hi/oauth2-proxy",
+      "digest": "sha256:fa4516e1c5bf6be0a7fc5291adc536e867951deee3449422a8bcfdef173c8edf"
+    },
+    "extraArgs": [
+      "--insecure-oidc-allow-unverified-email"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+# P1 item 0: the OpenShell namespace (plan decision) and the Keycloak namespace.
+# SCC/uid-range annotations are intentionally NOT set here: the 3.6 GA gateway chart
+# manages its own security context; revisit only if the sandbox pods fail to schedule.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openshell
+  labels:
+    app.kubernetes.io/part-of: openshell
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: keycloak
+  labels:
+    app.kubernetes.io/part-of: openshell-auth
+---
+# Home of the cloudnative-pg operator with an AllNamespaces OG: the rhsso CSV
+# only supports OwnNamespace/SingleNamespace install modes, a namespace allows
+# only one OG, and CNPG must manage databases in both keycloak and openshell —
+# so the CNPG operator gets its own namespace and watches everything.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cnpg-system
+  labels:
+    app.kubernetes.io/part-of: openshell-auth

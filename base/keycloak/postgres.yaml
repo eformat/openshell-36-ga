@@ -1,0 +1,21 @@
+# Keycloak database. CNPG Cluster (ns keycloak) bootstrapped from the
+# keycloak-db-secret that `make stage` creates (username/password keys), which is
+# ALSO the secret the RH-SSO operator reads for externalDatabase (POSTGRES_* keys).
+# Default StorageClass on ibm-tmm: ibmc-vpc-block-10iops-tier (WaitForFirstConsumer).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: keycloak-postgres
+  namespace: keycloak
+  labels:
+    app: sso
+spec:
+  instances: 1
+  storage:
+    size: 10Gi
+  bootstrap:
+    initdb:
+      database: keycloak
+      owner: keycloak
+      secret:
+        name: keycloak-db-secret

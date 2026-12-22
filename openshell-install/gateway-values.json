@@ -1,0 +1,77 @@
+{
+  "fullnameOverride": "openshell",
+  "replicaCount": 1,
+  "workload": {
+    "kind": "deployment"
+  },
+  "gateway": {
+    "image": {
+      "registry": "registry.redhat.io",
+      "repository": "rhoai/odh-openshell-gateway-rhel9",
+      "tag": "v3.6.0-1796303456"
+    }
+  },
+  "supervisor": {
+    "image": {
+      "registry": "registry.redhat.io",
+      "repository": "rhoai/odh-openshell-supervisor-rhel9",
+      "tag": "v3.6.0-1796303456"
+    }
+  },
+  "sandboxRuntime": {
+    "image": {
+      "registry": "registry.redhat.io",
+      "repository": "rhoai/odh-openshell-sandbox-rhel9",
+      "tag": "v3.6.0-1796303456"
+    }
+  },
+  "sandbox": {
+    "image": {
+      "repository": "registry.redhat.io/rhoai/odh-openshell-sandbox-rhel9",
+      "tag": "v3.6.0-1796303456"
+    }
+  },
+  "server": {
+    "disableTls": false,
+    "auth": {
+      "allowUnauthenticatedUsers": false
+    },
+    "oidc": {
+      "issuer": "https://keycloak-keycloak.apps.ocp.cloud.rhai-tmm.dev/auth/realms/openshell",
+      "audience": "openshell-api-openshell",
+      "rolesClaim": "realm_access.roles",
+      "adminRole": "openshell-admin",
+      "userRole": "openshell-user",
+      "caConfigMapName": "openshell-oidc-ca"
+    },
+    "externalDbSecret": "openshell-gateway-db"
+  },
+  "pkiInitJob": {
+    "enabled": true,
+    "serverDnsNames": [
+      "gateway-openshell.apps.ocp.cloud.rhai-tmm.dev",
+      "openshell.openshell.svc",
+      "openshell.openshell.svc.cluster.local"
+    ]
+  },
+  "openshiftRoute": {
+    "enabled": true,
+    "host": "gateway-openshell.apps.ocp.cloud.rhai-tmm.dev"
+  },
+  "podSecurityContext": {
+    "fsGroup": 1002360000
+  },
+  "securityContext": {
+    "runAsNonRoot": true,
+    "runAsUser": 1002360000,
+    "allowPrivilegeEscalation": false,
+    "seccompProfile": {
+      "type": "RuntimeDefault"
+    },
+    "capabilities": {
+      "drop": [
+        "ALL"
+      ]
+    }
+  }
+}

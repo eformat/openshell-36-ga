@@ -1,0 +1,11 @@
+# Rendered by `make apply-oauthclient` (configure.py --render-oauthclient) and
+# applied via `oc apply -f -` — the SECRET_PLACEHOLDER is replaced in-process
+# from $CONFIG_DIR/broker-client-secret.txt; the secret never touches git or argv.
+apiVersion: oauth.openshift.io/v1
+kind: OAuthClient
+metadata:
+  name: openshell-keycloak-broker
+grantMethod: auto
+redirectURIs:
+  - https://KEYCLOAK_HOST/auth/realms/openshell/broker/tmm-openshift/endpoint
+secret: SECRET_PLACEHOLDER

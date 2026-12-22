@@ -1,0 +1,22 @@
+# OpenShell gateway database (plan decision: dedicated CNPG in ns openshell).
+# Bootstrap secret openshell-db-bootstrap is created by `make stage`.
+# The gateway connects to the CNPG -rw service with sslmode=require (the CNPG
+# server CA is private; the release README documents that verify-full is not
+# supported without a mounted DB CA).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: openshell-db
+  namespace: openshell
+  labels:
+    app.kubernetes.io/part-of: openshell
+spec:
+  instances: 1
+  storage:
+    size: 10Gi
+  bootstrap:
+    initdb:
+      database: openshell
+      owner: openshell
+      secret:
+        name: openshell-db-bootstrap

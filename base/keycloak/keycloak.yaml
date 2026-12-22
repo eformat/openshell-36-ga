@@ -1,0 +1,30 @@
+# RH-SSO 7.6 operator (rhsso-operator) — keycloak.org/v1alpha1.
+# Copied from rhoai-cluster-pool/applications/keycloak/overlay/prelude/keycloak.yaml
+# (verified live on sno-test2), trimmed for this deployment:
+#   - instances 1 (demo scale; the prior art ran 2)
+#   - no theme configmap (not needed for the openshell realm)
+#   - no hostname pinned: the operator creates its own Route (name secure-keycloak);
+#     `make issuer` reads the generated host back and every consumer derives from it.
+# The JDK_JAVA_OPTIONS flag is the Java4Shell (CVE-2026-114938) mitigation carried
+# over from the prior art — remove once the advisory clears OpenJDK 11.0.x.
+apiVersion: keycloak.org/v1alpha1
+kind: Keycloak
+metadata:
+  name: keycloak
+  namespace: keycloak
+  labels:
+    app: sso
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  instances: 1
+  externalAccess:
+    enabled: true
+    tlsTermination: reencrypt
+  externalDatabase:
+    enabled: true
+  keycloakDeploymentSpec:
+    experimental:
+      env:
+        - name: JDK_JAVA_OPTIONS
+          value: "-XX:-UseBASE64Intrinsics"

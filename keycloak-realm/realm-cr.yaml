@@ -1,0 +1,133 @@
+# Realm "openshell" — RH-SSO 7.6 (Keycloak 18) realm import via KeycloakRealm CR.
+#
+# Identity brokering: Keycloak's dedicated `openshift-v4` provider (verified in
+# Keycloak 18.0.2 source) fetches /.well-known/oauth-authorization-server from the
+# OpenShift API server, authorizes via the `openshell-keycloak-broker` OAuthClient
+# (user:info scope) and resolves identity by calling
+# /apis/user.openshift.io/v1/users/~ with the opaque access token — the OpenShift
+# OAuth server's opaque-token/no-JWKS limitations do not apply to this provider.
+#
+# Role model (matches the 3.6 GA installer example config:
+# roles_claim realm_access.roles + plain allowed_roles):
+#   realm role openshell-user  -> every realm user (declared via defaultRoles in
+#                                 spec.realm below; make configure-realm also
+#                                 re-asserts the composite membership)
+#   realm role openshell-admin -> granted explicitly via `make grant-admin U=<username>`
+#                                 (Keycloak 18's openshift-v4 provider has no
+#                                 groups/role mapper — verified in source)
+#   audience openshell-api-openshell -> oidc-audience-mapper on the dashboard + CLI clients
+#
+# Client secrets are placeholders; `make configure-realm` sets them via the admin
+# API (never in git, never in argv).
+#
+# NOTE (live-verified 2026-12-22): the identityProviders block was REMOVED from
+# this CR deliberately. The RH-SSO 7.6 operator re-imports it on every reconcile
+# and its mapper serialization poisons the IdP: a mapper with `syncMode: force`
+# crashes every SECOND brokered login (IdentityProviderMapperSyncMode.valueOf
+# ("force") in the updateFederatedIdentity path). The IdP is owned exclusively
+# by `make configure-realm` (ensure_idp), which creates tmm-openshift + the
+# email-from-username mapper with sane values and repairs them idempotently.
+# Keep it that way.
+#
+# CAVEAT: RH-SSO realm import is create-only. Changing spec.realm means deleting
+# and re-applying this KeycloakRealm (documented operator behaviour).
+apiVersion: keycloak.org/v1alpha1
+kind: KeycloakRealm
+metadata:
+  name: openshell
+  namespace: keycloak
+  labels:
+    app: sso
+spec:
+  instanceSelector:
+    matchLabels:
+      app: sso
+  realm:
+    id: openshell
+    realm: openshell
+    enabled: true
+    registrationAllowed: false
+    bruteForceProtected: true
+
+    roles:
+      realm:
+        - name: openshell-admin
+          description: OpenShell platform administrator (granted via make grant-admin)
+        - name: openshell-user
+          description: OpenShell standard user (default for all realm users)
+
+    # INTENT: every user the tmm-openshift broker imports (i.e. at first login)
+    # holds openshell-user. NOTE (live-verified 2026-12-22): the RH-SSO 7.6
+    # operator import does NOT honor this field (realm GET shows defaultRoles
+    # null) — the effective enforcement is `make configure-realm`, which adds
+    # openshell-user to the default-roles-openshell composite (idempotent).
+    # Kept here so the intent travels with the manifest.
+    defaultRoles:
+      - openshell-user
+
+    clients:
+      # Gateway API audience client — not an interactive client; exists so the
+      # audience value has a home (installer config oidc.audience).
+      - clientId: openshell-api-openshell
+        name: OpenShell gateway API (openshell ns)
+        enabled: true
+        protocol: openid-connect
+        publicClient: false
+        bearerOnly: true
+        standardFlowEnabled: false
+        directAccessGrantsEnabled: false
+        fullScopeAllowed: false
+
+      # Confidential browser client consumed by oauth2-proxy in the dashboard chart.
+      - clientId: openshell-dashboard-openshell
+        name: OpenShell dashboard (openshell ns)
+        enabled: true
+        protocol: openid-connect
+        publicClient: false
+        clientAuthenticatorType: client-secret
+        secret: SET-BY-configure.py
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        fullScopeAllowed: true
+        redirectUris:
+          - https://dashboard-openshell.apps.ocp.cloud.rhai-tmm.dev/oauth2/callback
+        webOrigins:
+          - https://dashboard-openshell.apps.ocp.cloud.rhai-tmm.dev
+        attributes:
+          pkce.code.challenge.method: S256
+        protocolMappers:
+          - name: audience-openshell-api
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            consentRequired: false
+            config:
+              included.client.audience: openshell-api-openshell
+              id.token.claim: "false"
+              access.token.claim: "true"
+
+      # Public CLI client — authorization code + PKCE S256, device grant for
+      # headless machines (OPENSHELL_NO_BROWSER=1).
+      - clientId: openshell-cli-openshell
+        name: OpenShell CLI (openshell ns)
+        enabled: true
+        protocol: openid-connect
+        publicClient: true
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        fullScopeAllowed: true
+        redirectUris:
+          - http://127.0.0.1/*
+        webOrigins:
+          - "+"
+        attributes:
+          pkce.code.challenge.method: S256
+          oauth2.device.authorization.grant.enabled: "true"
+        protocolMappers:
+          - name: audience-openshell-api
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            consentRequired: false
+            config:
+              included.client.audience: openshell-api-openshell
+              id.token.claim: "false"
+              access.token.claim: "true"

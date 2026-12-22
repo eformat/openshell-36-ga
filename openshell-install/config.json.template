@@ -1,0 +1,69 @@
+{
+  "namespace": "openshell",
+  "gateway": {
+    "chart": "oci://quay.io/ai-openshell/charts/openshell",
+    "version": "0.1.13",
+    "values_files": [],
+    "host": "gateway-openshell.apps.ocp.cloud.rhai-tmm.dev",
+    "database": {
+      "mode": "postgresql",
+      "uri_file": "gateway-db-uri.txt"
+    },
+    "images": {
+      "gateway": {
+        "registry": "registry.redhat.io",
+        "repository": "rhoai/odh-openshell-gateway-rhel9",
+        "digest": "sha256:047f6737c921fc5f8c38140af9dd052d9c494c295eca52f91bd7f5c2cba0f079"
+      },
+      "supervisor": {
+        "registry": "registry.redhat.io",
+        "repository": "rhoai/odh-openshell-supervisor-rhel9",
+        "digest": "sha256:74730d0078db3eb39ba7b88e027100d49fa09018a8c048b85e07dcdde8cb579e"
+      },
+      "sandboxRuntime": {
+        "registry": "registry.redhat.io",
+        "repository": "rhoai/odh-openshell-sandbox-rhel9",
+        "digest": "sha256:f3edb7c938d7fdacc05ae40dd83656d6b737304aa3c29a55157bfad5719d8595"
+      },
+      "sandbox": {
+        "repository": "registry.redhat.io/rhoai/odh-openshell-sandbox-rhel9",
+        "digest": "sha256:f3edb7c938d7fdacc05ae40dd83656d6b737304aa3c29a55157bfad5719d8595"
+      }
+    }
+  },
+  "dashboard": {
+    "chart": "oci://quay.io/ai-openshell/charts/console",
+    "version": "0.1.5",
+    "values_files": [],
+    "host": "dashboard-openshell.apps.ocp.cloud.rhai-tmm.dev",
+    "images": {
+      "dashboard": {
+        "registry": "registry.redhat.io",
+        "repository": "rhoai/odh-openshell-dashboard-rhel9",
+        "digest": "sha256:b1c4ae0e112ae974a7e61f62c7a5f6ed806585dec584e5289157d3c10ac12aa7"
+      },
+      "authProxy": {
+        "registry": "registry.access.redhat.com",
+        "repository": "hi/oauth2-proxy",
+        "digest": "sha256:fa4516e1c5bf6be0a7fc5291adc536e867951deee3449422a8bcfdef173c8edf"
+      }
+    }
+  },
+  "oidc": {
+    "provider": "keycloak-oidc",
+    "issuer": "https://KEYCLOAK_HOST/auth/realms/openshell",
+    "client_id": "openshell-dashboard-openshell",
+    "client_secret_file": "dashboard-client-secret.txt",
+    "ca_file": "ingress-ca.crt",
+    "audience": "openshell-api-openshell",
+    "cli_client_id": "openshell-cli-openshell",
+    "roles_claim": "realm_access.roles",
+    "admin_role": "openshell-admin",
+    "user_role": "openshell-user",
+    "allowed_roles": [
+      "openshell-admin",
+      "openshell-user"
+    ],
+    "scope": "openid email profile"
+  }
+}

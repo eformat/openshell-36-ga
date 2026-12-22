@@ -1,0 +1,27 @@
+# Local working files — never commit secrets or staged configs
+*.secret
+*.secret.txt
+*secret*.txt
+*password*.txt
+*.pem
+*.key
+ingress-ca.crt
+gateway-ca.crt
+gateway-db-uri.txt
+config.json
+openshell-prep.*/
+.venv/
+__pycache__/
+*.pyc
+
+# Helm packaging artifacts
+*.tgz
+
+# Editor / OS junk
+.DS_Store
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+*.log

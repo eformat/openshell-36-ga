@@ -1,0 +1,30 @@
+# Two OperatorGroups, split by install-mode support (verified live on this
+# cluster, 2026-12-22):
+#   - rhsso-operator CSV: OwnNamespace/SingleNamespace ONLY (MultiNamespace and
+#     AllNamespaces rejected with UnsupportedOperatorGroup) → OwnNamespace OG in
+#     ns keycloak.
+#   - cloudnative-pg CSV: all modes → AllNamespaces OG from its own namespace
+#     (cnpg-system) so ONE operator manages the databases in keycloak AND
+#     openshell (two CNPG operators would fight over the cluster-scoped
+#     ValidatingWebhookConfiguration).
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: keycloak-og
+  namespace: keycloak
+spec:
+  targetNamespaces:
+    - keycloak
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: cnpg-system-og
+  namespace: cnpg-system
+spec:
+  # MultiNamespace (CNPG supports it; rhsso does not — hence the split): watch
+  # exactly the namespaces that host databases, plus the OG's own namespace.
+  targetNamespaces:
+    - cnpg-system
+    - keycloak
+    - openshell
