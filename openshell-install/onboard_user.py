@@ -176,15 +176,22 @@ def sanitize_workspace(name: str) -> str:
     return re.sub(r"[^a-z0-9-]+", "-", name.lower()).strip("-")[:63]
 
 
-def sweep_per_user(role: str = "admin") -> None:
+def sweep_per_user(role: str = "admin", only: list | None = None) -> None:
     """One workspace per OpenShift user (from `oc get users`), the user as
     admin of their own workspace. Users without a Keycloak account are
     PRE-PROVISIONED first (enabled user + tmm-openshift federated-identity
     link), so the whole cluster user list is onboarded in one pass — no
-    first-login prerequisite. Providers are NOT provisioned here: each user
-    provisions their own `maas` provider with their own API key
-    (USER-GUIDE.md §5.2) — no shared secrets."""
-    for oc_user, uid in oc_users():
+    first-login prerequisite. `only` restricts the run to named users.
+    Providers are NOT provisioned here: each user provisions their own `maas`
+    provider with their own API key (USER-GUIDE.md §5.2) — no shared secrets."""
+    users = oc_users()
+    if only:
+        want = set(only)
+        unknown = want - {u for u, _ in users}
+        if unknown:
+            cfg.fail(f"not OpenShift users: {', '.join(sorted(unknown))}")
+        users = [(u, uid) for u, uid in users if u in want]
+    for oc_user, uid in users:
         subject = ensure_keycloak_user(oc_user, uid)
         ws = sanitize_workspace(oc_user)
         ensure_workspace(ws)
@@ -202,6 +209,8 @@ def main() -> None:
     ap.add_argument("--per-user", action="store_true",
                     help="one workspace per OpenShift user (oc get users), "
                          "user as admin of their own workspace")
+    ap.add_argument("names", nargs="*",
+                    help="optional user name(s) — restricts --per-user to these")
     ap.add_argument("--workspace", default=DEFAULT_WORKSPACE)
     ap.add_argument("--role", default="user", choices=["user", "admin"])
     args = ap.parse_args()
@@ -209,7 +218,8 @@ def main() -> None:
         ap.error("--username, --all or --per-user required")
 
     if args.per_user:
-        sweep_per_user(role=args.role if args.role != "user" else "admin")
+        sweep_per_user(role=args.role if args.role != "user" else "admin",
+                       only=args.names or None)
         return
 
     ensure_workspace(args.workspace)

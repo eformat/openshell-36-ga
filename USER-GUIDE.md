@@ -260,6 +260,10 @@ installed inside, at the paths the `maas` egress policy allowlists:
 (`quay.io/aipcc/base-images/agentic/opencode`) into **Image**, tick
 **Providers: maas**, *Create*.
 
+> First sandbox on a freshly-added agent image can take a few minutes (the node
+> pulls it once). The platform pre-pulls the team images on every worker
+> (`make prepull-images`), so this is normally instant.
+
 **CLI**:
 
 ```bash
@@ -417,7 +421,9 @@ else's.
 of the boundary). The sweep does it for everyone:
 
 ```bash
-make workspaces-per-user     # oc get users -> one workspace each (user = admin)
+make workspaces-per-user                    # everyone (idempotent — safe to re-run)
+make workspaces-per-user developer          # just one user
+make workspaces-per-user a@x.com b@x.com    # several
 ```
 
 For each OpenShift user it: **pre-provisions the Keycloak account if it doesn't exist
@@ -471,5 +477,6 @@ no restart needed.
 | CLI feels "stuck" on a gateway | `openshell gateway list` to see registered gateways; `openshell gateway login openshell` to re-authenticate |
 | Sandbox blocks all outbound traffic (`403 from proxy after CONNECT`) | That's the default-deny egress policy — read `openshell logs <sandbox> --source sandbox` and add a `policy update` rule for the binary + endpoint (§5.5) |
 | `binary 'X' not allowed in policy` | Policy rules are per-binary; use the path the deny log reports (the kernel-resolved binary, not a symlink) |
+| Sandbox `<name>` no longer exists (dashboard) | Your first sandbox landed on a worker that was still pulling the agent image and blew the 5-minute fail-closed bootstrap window — the gateway rolled it back. The platform pre-pulls agent images on every worker (`make prepull-images`), so this shouldn't happen; if it does, **just create the sandbox again** (the image is now cached on the node that attempted it) |
 | Downloaded binary says `No such file or directory` | You grabbed a **musl** build — RHEL9 has no musl loader. Use the glibc build (`opencode-linux-x64.tar.gz`, §5.3) |
 | `sandbox upload` errors with `does not support openshell-upload-v1` | This gateway's sandbox supervisor predates file upload — download files inside the sandbox via a policy lane (§5.3) |

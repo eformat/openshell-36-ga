@@ -1,0 +1,67 @@
+# Pre-pull sandbox agent images on every worker node.
+#
+# WHY: the gateway's kubernetes driver enforces a 5-minute fail-closed bootstrap
+# window — a sandbox whose runtime doesn't complete its supervisor bootstrap
+# within 5m of pod creation is rolled back AND its record deleted (dashboard
+# shows "Sandbox … no longer exists"). The first pod to use a large agent image
+# on a cold worker (19 workers here, per-node image caches) can exceed that
+# window purely on image-pull time. Live-verified 2026-12-29: two of a new
+# user's first sandboxes were rolled back this way; the retry after the image
+# was cached succeeded.
+#
+# This DaemonSet pulls each agent image (and the gateway's default sandbox
+# image) once per node via initContainers that exit immediately, then idles in
+# a tiny pause container. After it runs, every sandbox lands on a warm node.
+#
+# Trim the initContainers list to the images you actually want cached — each
+# is pulled to every worker's disk.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: sandbox-image-prepull
+  namespace: openshell
+  labels:
+    app: sandbox-image-prepull
+spec:
+  selector:
+    matchLabels:
+      app: sandbox-image-prepull
+  template:
+    metadata:
+      labels:
+        app: sandbox-image-prepull
+    spec:
+      # init containers run sequentially per node and exit immediately once
+      # their image is present locally — that IS the pre-pull
+      initContainers:
+        - name: pull-default
+          image: registry.redhat.io/rhoai/odh-openshell-sandbox-rhel9:v3.6.0-1796303456
+          command: ["true"]
+        - name: pull-opencode
+          image: quay.io/aipcc/base-images/agentic/opencode
+          command: ["true"]
+        - name: pull-codex
+          image: quay.io/aipcc/base-images/agentic/codex
+          command: ["true"]
+        - name: pull-goose
+          image: quay.io/aipcc/base-images/agentic/goose
+          command: ["true"]
+        - name: pull-openclaw
+          image: quay.io/aipcc/base-images/agentic/openclaw
+          command: ["true"]
+        - name: pull-pi
+          image: quay.io/aipcc/base-images/agentic/pi
+          command: ["true"]
+      containers:
+        - name: pause
+          image: registry.redhat.io/rhoai/odh-openshell-sandbox-rhel9:v3.6.0-1796303456
+          command: ["sleep", "infinity"]
+          resources:
+            requests:
+              cpu: 1m
+              memory: 8Mi
+            limits:
+              cpu: 10m
+              memory: 16Mi
+      # no tolerations on purpose: tainted nodes (e.g. GPU) are skipped —
+      # sandboxes can't schedule there, so pre-pulling there wastes disk

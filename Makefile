@@ -26,10 +26,15 @@ export NS KC_NS APPS_DOMAIN CONFIG_DIR
 .PHONY: help render apply-namespaces apply-operators apply-keycloak verify-keycloak \
         issuer stage apply-oauthclient apply-realm configure-realm grant-admin \
         onboard-user reconcile-members workspaces-per-user wire-opencode \
-        install verify-openshell
+        prepull-images install upgrade-gateway upgrade-dashboard verify-openshell
 
-help:
-	@sed -n '2,12p' $(firstword $(MAKEFILE_LIST))
+.DEFAULT_GOAL := help
+help:  ## show this usage
+	@echo 'OpenShell 3.6 GA on the TMM cluster — KUBECONFIG=$(KUBECONFIG), ns=$(NS)/$(KC_NS)'
+	@echo
+	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}' $(firstword $(MAKEFILE_LIST))
+	@echo
+	@echo 'Variables: U=<username>  W=<workspace>  WSROLE=user|admin  SB=<sandbox>  WS=<workspace>'
 
 render:  ## kustomize build the whole base (sanity check)
 	kustomize build base/keycloak >/dev/null && echo 'base/keycloak renders OK'
@@ -72,7 +77,7 @@ apply-oauthclient:  ## create cluster-scoped OAuthClient (secret from CONFIG_DIR
 	  python3 openshell-install/configure.py --render-oauthclient \
 	    "$(CONFIG_DIR)/broker-client-secret.txt" | oc apply -f -
 
-apply-realm:  ## KeycloakRealm CR (realm import: roles, clients, openshift-v4 IdP)
+apply-realm:  ## KeycloakRealm CR (realm import: roles + clients; IdP/secrets are configure-realm's)
 	oc apply -k keycloak-realm
 	@echo 'NOTE: RH-SSO realm import is create-only; edit spec.realm => delete + reapply the KeycloakRealm.'
 
@@ -85,19 +90,23 @@ grant-admin:  ## assign realm role openshell-admin to a brokered user; make gran
 
 W      ?= users
 WSROLE ?= user
-onboard-user:  ## add a logged-in user to workspace $(W) (+maas provider); make onboard-user U=developer
+onboard-user:  ## add a user to a workspace (no providers — users self-provision); make onboard-user U=developer
 	@[ -n "$(U)" ] || { echo 'usage: make onboard-user U=<username> [W=users] [WSROLE=user|admin]'; exit 1; }
 	python3 openshell-install/onboard_user.py --username "$(U)" --workspace "$(W)" --role "$(WSROLE)"
 
 reconcile-members:  ## ensure EVERY realm user is a member of $(W); make reconcile-members [W=users]
 	python3 openshell-install/onboard_user.py --all --workspace "$(W)"
 
-workspaces-per-user:  ## one workspace per OpenShift user (oc get users), user as admin; needs OPENAI_API_KEY for providers
-	python3 openshell-install/onboard_user.py --per-user
+workspaces-per-user:  ## one workspace per OpenShift user, user as admin; optional name(s): make workspaces-per-user [developer ...]
+	@python3 openshell-install/onboard_user.py --per-user $(filter-out $@,$(MAKECMDGOALS))
 
 wire-opencode:  ## write the MaaS/GLM opencode config into a sandbox; make wire-opencode SB=<sandbox> WS=<workspace>
 	@[ -n "$(SB)" ] && [ -n "$(WS)" ] || { echo 'usage: make wire-opencode SB=<sandbox> WS=<workspace>'; exit 1; }
 	python3 openshell-install/wire_opencode.py --sandbox "$(SB)" --workspace "$(WS)"
+
+prepull-images:  ## DaemonSet pre-pulling agent images on every worker (fixes 5-min bootstrap rollback on cold nodes)
+	oc apply -f openshell-install/prepull-daemonset.yaml
+	oc -n $(NS) rollout status ds/sandbox-image-prepull --timeout=15m
 
 # ---- P3: OpenShell gateway + dashboard (direct helm from vendored charts) ----
 
@@ -117,3 +126,9 @@ upgrade-dashboard:  ## re-apply dashboard values only
 
 verify-openshell:  ## helm releases, rollouts, routes, gateway CA extract (README §6–7)
 	./openshell-install/verify.sh openshell
+
+# Optional positional args (e.g. `make workspaces-per-user developer`) are not
+# make targets; this catch-all swallows them so make doesn't error. Tradeoff:
+# a typo'd TARGET name now silently no-ops too — check the help first.
+%:
+	@:
